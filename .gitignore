@@ -1,0 +1,3 @@
+# scrape working dirs
+.scrape/
+.playwright-mcp/
