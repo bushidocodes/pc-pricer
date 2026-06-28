@@ -1,21 +1,58 @@
 #!/usr/bin/env bash
 #
-# Reproducible download of the latest mainframe COBOL source release for each of
-# the 10 HHS/CMS PC Pricer applications, as listed on:
+# Rebuild pricers/ from CMS — the canonical "regenerate everything from upstream"
+# script. It downloads the latest mainframe COBOL release for each of the 10
+# HHS/CMS PC Pricer applications, extracts the source, compresses the large OPPS
+# provider-specific data file, and renames members by type (.cbl / .cpy).
+#
+# Source index:
 #   https://www.hhs.gov/guidance/document/pc-pricer-pricer-cobol-code-text-files
 #   https://www.cms.gov/pc-pricerarchive
-#
 # CMS converted all 10 Pricers from COBOL to Java and stopped posting COBOL as of
-# January 2022. These are therefore the FINAL COBOL releases (the "recent clean
-# COBOL" snapshot). Direct www.hhs.gov is Akamai-protected (HTTP 403); the actual
-# files live on www.cms.gov and download fine with a browser User-Agent.
+# January 2022, so these are the FINAL COBOL releases. www.hhs.gov is Akamai-
+# protected (HTTP 403); the files live on www.cms.gov and download with a browser
+# User-Agent.
 #
-# Usage:  bash scripts/download.sh   (writes zips into ./archives, extracts to ./pricers)
+# Outputs:
+#   archives/<abbr>-<ver>-mainframe.zip   raw CMS zip (download cache, gitignored)
+#   pricers/<abbr>/...                    extracted source, renamed by type
+#   pricers/opps/OPSF-2021-10.dat.gz      ~70 MB provider file, stored gzipped
+#
+# Verify integrity afterwards with:  sha256sum -c SHA256SUMS
+# Decompress data blobs for use with: bash scripts/build.sh
+#
+# Usage:  bash scripts/download.sh
 set -euo pipefail
 
 UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mkdir -p "$ROOT/archives" "$ROOT/pricers"
+
+# Classify a COBOL release member: PROGRAM (.cbl) / COPYBOOK (.cpy) / DATADOC (keep)
+classify() {
+  local f="$1" base; base="$(basename "$f")"
+  case "$base" in
+    README|README.*|readme.*|MANIFEST|MANIFEST.*|manifest.*|*-manifest.txt|*-manfest.txt|*-readme.txt|TESTJCL|RTNCODES|RTNCODES.txt)
+      echo DATADOC; return;;
+  esac
+  if grep -qi "IDENTIFICATION DIVISION" "$f" 2>/dev/null; then echo PROGRAM; return; fi
+  if grep -qiE "(^|[0-9 ])(PIC|PICTURE)[ X9SV(]" "$f" 2>/dev/null \
+     || grep -qiE "COPYBOOK" "$f" 2>/dev/null \
+     || [[ "$base" =~ [Cc][Pp][Yy] || "$base" =~ ^COPY ]]; then echo COPYBOOK; return; fi
+  echo DATADOC
+}
+
+# Rename every member of a pricer dir by type, stripping a trailing .txt.
+rename_dir() {
+  local dir="$1" f cls ext stem base
+  while IFS= read -r f; do
+    case "$f" in *.dat|*.dat.gz) continue;; esac   # never touch data blobs
+    cls="$(classify "$f")"
+    case "$cls" in PROGRAM) ext=cbl;; COPYBOOK) ext=cpy;; *) continue;; esac
+    base="$(basename "$f")"; stem="${base%.[Tt][Xx][Tt]}"
+    [ "$f" != "$(dirname "$f")/$stem.$ext" ] && mv -- "$f" "$(dirname "$f")/$stem.$ext"
+  done < <(find "$dir" -type f)
+}
 
 # abbr | clean-archive-name | source URL
 read -r -d '' MAP <<'EOF' || true
@@ -41,13 +78,15 @@ while IFS='|' read -r abbr clean url; do
   tmp="$(mktemp -d)"
   unzip -o -q "$ROOT/archives/$clean" -d "$tmp"
 
-  # OPPS ships its COBOL inside an "OPPS vX FULL/" folder alongside a ~74MB OPSF
-  # data .zip; keep only the source folder.
   if [ "$abbr" = "opps" ]; then
+    # COBOL lives in "OPPS vX FULL/"; a nested zip carries the ~70 MB OPSF data.
     src="$(find "$tmp" -maxdepth 1 -type d -name '*FULL*' | head -1)"
     mv "$src"/* "$dest"/
+    opsf_zip="$(find "$tmp" -iname '*OPSF*.zip' | head -1)"
+    unzip -o -q "$opsf_zip" -d "$tmp/opsf"
+    # -n: omit name/timestamp from the gzip header so output is reproducible
+    gzip -n -9 -c "$(find "$tmp/opsf" -type f | head -1)" > "$dest/OPSF-2021-10.dat.gz"
   else
-    # strip a single wrapper directory if the archive has exactly one
     entries="$(ls -A "$tmp")"
     if [ "$(printf '%s\n' "$entries" | wc -l)" -eq 1 ] && [ -d "$tmp/$entries" ]; then
       mv "$tmp/$entries"/* "$dest"/
@@ -56,6 +95,11 @@ while IFS='|' read -r abbr clean url; do
     fi
   fi
   rm -rf "$tmp"
+
+  rename_dir "$dest"
 done <<< "$MAP"
 
-echo "Done. $(find "$ROOT/pricers" -type f | wc -l) source files across 10 pricers."
+echo
+echo "Done. $(find "$ROOT/pricers" -name '*.cbl' | wc -l) programs (.cbl), \
+$(find "$ROOT/pricers" -name '*.cpy' | wc -l) copybooks (.cpy)."
+echo "Next: sha256sum -c SHA256SUMS  &&  bash scripts/build.sh"

@@ -17,15 +17,17 @@ pricers/<abbr>/     extracted fixed-format COBOL
                       *.cbl  COBOL programs    *.cpy  copybooks
                       data tables / READMEs / MANIFESTs keep their original names
                       *.dat.gz  large data blobs, committed compressed
-archives/           the original CMS .zip per pricer + SHA256SUMS
-scripts/download.sh re-download & re-extract everything from CMS
+scripts/download.sh rebuild pricers/ from CMS (download, extract, rename)
 scripts/build.sh    decompress *.dat.gz into the working *.dat files
+SHA256SUMS          checksums of the raw CMS zips
 SOURCES.md          per-pricer version, source URL, and provenance notes
 ```
 
-After cloning, run `bash scripts/build.sh` to produce the decompressed data
-files (currently the OPPS provider-specific file, ~70 MB). The raw `*.dat` are
-git-ignored; only the small `*.dat.gz` are committed.
+The raw CMS zips are a download cache in `archives/` (git-ignored, recreated by
+`scripts/download.sh`), not committed. After cloning, run `bash scripts/build.sh`
+to produce the decompressed data files (currently the OPPS provider-specific
+file, ~70 MB); the raw `*.dat` are git-ignored and only the small `*.dat.gz` are
+committed.
 
 ## The 10 Pricers
 
@@ -65,13 +67,16 @@ with data definitions / embedded `VALUE` tables.)
 ## Reproduce
 
 ```bash
-bash scripts/download.sh           # re-fetch the raw zips from CMS (optional)
-sha256sum -c archives/SHA256SUMS   # verify archive integrity
-bash scripts/build.sh              # decompress *.dat.gz -> *.dat
+bash scripts/download.sh    # rebuild pricers/ from CMS (downloads into archives/)
+sha256sum -c SHA256SUMS     # verify the downloaded zips match CMS
+bash scripts/build.sh       # decompress *.dat.gz -> *.dat
 ```
 
 ## License / status
 
 U.S. Government work, published by CMS to support FOIA and Medicare pricing/rate
-transparency. Per CMS: the code is provided for reference and CMS does not offer
-technical support for incorporating it into other systems.
+transparency. Works of the U.S. Government are not subject to copyright in the
+United States (17 U.S.C. § 105); this compilation and its scripts are dedicated to
+the public domain under **CC0 1.0** — see [LICENSE](LICENSE). Per CMS, the code is
+provided for reference and CMS does not offer technical support for incorporating
+it into other systems.

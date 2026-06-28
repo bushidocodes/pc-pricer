@@ -34,17 +34,21 @@ of `.exe`/`.msi`/`.cab`) and contain **no source**.
 | Outpatient PPS | `pricers/opps` | 2021.4.0 | https://www.cms.gov/files/zip/4th-quarter-opps-2021-files-10202021.zip |
 | Inpatient PPS (Acute) | `pricers/ipps` | 2021.5 | https://www.cms.gov/files/zip/files-fy-20215-software-release.zip |
 
-Archive checksums are in [`archives/SHA256SUMS`](archives/SHA256SUMS).
+Checksums of the raw CMS zips are in [`SHA256SUMS`](SHA256SUMS). The zips
+themselves are not committed — `scripts/download.sh` re-fetches them into a
+git-ignored `archives/` cache.
 
 ### Notes
 - **OPPS** ships its COBOL inside an `OPPS v2021.4.0 FULL/` folder bundled with a
-  ~74 MB OPSF (Outpatient Provider-Specific File) data `.txt`. Only the COBOL
-  source folder was extracted into `pricers/opps`; the data file remains in the
-  archived zip.
+  ~74 MB OPSF (Outpatient Provider-Specific File) data `.txt`. The COBOL source
+  was extracted into `pricers/opps`; the OPSF data is stored gzipped as
+  `pricers/opps/OPSF-2021-10.dat.gz` (3.8 MB) and decompressed by
+  `scripts/build.sh`.
 - **File extensions.** As shipped, members were extension-less (mainframe PDS
   names, e.g. `PPCAL182`, `OPPSCAL`) for IPPS/OPPS/ESRD/LTCH/SNF/Hospice or `.txt`
   for HHA/IPF/IRF/FQHC. In `pricers/` they have been renamed by type: COBOL
   programs → `.cbl` (157), copybooks → `.cpy` (94); data tables and docs keep
   their original names (55). All code is fixed-format COBOL (sequence numbers in
-  columns 1–6). The zips in `archives/` preserve CMS's original naming.
+  columns 1–6). The original CMS zips (fetched by `scripts/download.sh`) preserve
+  CMS's original naming.
 - Re-download/verify anytime with [`scripts/download.sh`](scripts/download.sh).
