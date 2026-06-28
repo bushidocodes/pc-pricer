@@ -47,8 +47,42 @@ git-ignored `archives/` cache.
 - **File extensions.** As shipped, members were extension-less (mainframe PDS
   names, e.g. `PPCAL182`, `OPPSCAL`) for IPPS/OPPS/ESRD/LTCH/SNF/Hospice or `.txt`
   for HHA/IPF/IRF/FQHC. In `pricers/` they have been renamed by type: COBOL
-  programs → `.cbl` (157), copybooks → `.cpy` (94); data tables and docs keep
-  their original names (55). All code is fixed-format COBOL (sequence numbers in
-  columns 1–6). The original CMS zips (fetched by `scripts/download.sh`) preserve
-  CMS's original naming.
+  programs → `.cbl` (157), copybooks → `.cpy` (111, incl. 17 recovered — below);
+  data tables and docs keep their original names (55). All code is fixed-format
+  COBOL (sequence numbers in columns 1–6). The original CMS zips (fetched by
+  `scripts/download.sh`) preserve CMS's original naming.
 - Re-download/verify anytime with [`scripts/download.sh`](scripts/download.sh).
+
+### Recovered copybooks
+
+The "latest per pricer" release bundles every prior-year calc *program* but only
+the *current* year's copybooks, so the older calc modules can't resolve their
+year-specific rate/DRG/comorbidity tables. Those copybooks were recovered from the
+corresponding older CMS releases (`scripts/download.sh` re-fetches them):
+
+| Copybooks | Recovered from |
+|---|---|
+| `RATEX160` `DRGSX160` `LVOLX160` | IPPS FY2016.0 annual software release |
+| `RATEX162` | IPPS FY2016.2 |
+| `RATEX170` `DRGSX170` | IPPS FY2017.0 |
+| `RATEX181` `DRGSX180` | IPPS FY2018.2 |
+| `RATEX190` `DRGSX190` `NTECH192` | IPPS FY2019.2 |
+| `RATEX200` `DRGSX200` `NTECH200` | IPPS FY2020.0 |
+| `comorb19` | IPF FY2019 pricer software |
+| `comorb21` | IPF FY2020 pricer software |
+| `comor210` | IPF FY2021 pricer software |
+
+**Still unrecoverable** (CMS no longer hosts them as text): `comorb16` `comorb17`
+`comorb18` `r2uprovs` (IPF FY2016–2018 — only ICD-10 PDFs and compiled PC pricers
+remain) and `vpdtab` (SNF — absent from every published SNF release).
+
+### GnuCOBOL build status
+
+Compiled each program as a module with GnuCOBOL 3.3 (`cobc -m -fixed -std=ibm
+-I<pricer>`). **148 / 157 compile** after copybook recovery (was 139 before).
+The remaining 9 are not GnuCOBOL dialect problems: 3 IPF + 1 SNF lack the
+unrecoverable copybooks above; `PPCAL163` references `OTB*` rate fields its only
+published FY2016 copybook predates (`NTB*`); `PPCAL119/125/135` (FY2011–13) use an
+inline low-volume table layout GnuCOBOL rejects; and `ltch/LTMGR212` is missing the
+period after `PROGRAM-ID` in CMS's original source. The ESRD driver also runs
+(`ESDRV212` returns a validation return code under a synthetic claim).

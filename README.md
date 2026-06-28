@@ -37,16 +37,18 @@ committed.
 | fqhc | Federally Qualified Health Center PPS | 2019.07 | 1 | 12 |
 | hha | Home Health Agency PPS | 2021.3 | 5 | 14 |
 | hospice | Hospice PPS | 21.0 | 2 | 5 |
-| ipf | Inpatient Psychiatric Facility PPS | 2022.2 | 32 | 41 |
-| ipps | Inpatient PPS (Acute) | 2021.5 | 38 | 50 |
+| ipf | Inpatient Psychiatric Facility PPS | 2022.2 | 32 | 44 |
+| ipps | Inpatient PPS (Acute) | 2021.5 | 38 | 64 |
 | irf | Inpatient Rehabilitation Facility PPS | 2020.0 | 24 | 29 |
 | ltch | Long-Term Care Hospital PPS | 2021.2 | 31 | 79 |
-| opps | Outpatient PPS | 2021.4.0 | 1 | 28 |
+| opps | Outpatient PPS | 2021.4.0 | 1 | 29 |
 | snf | Skilled Nursing Facility PPS (PDPM) | 21.1 | 2 | 14 |
 
-**157 programs (`.cbl`) + 94 copybooks (`.cpy`) + 55 data tables/docs = 306 files.**
+**157 programs (`.cbl`) + 111 copybooks (`.cpy`) + 56 data/docs = 324 files.**
 ("Programs" = files containing `IDENTIFICATION DIVISION`; copybooks = `COPY` members
-with data definitions / embedded `VALUE` tables.)
+with data definitions / embedded `VALUE` tables.) 17 of the copybooks were
+recovered from older CMS releases so the historical calc modules resolve their
+year-specific tables — see [SOURCES.md](SOURCES.md).
 
 ## Notes on the source
 

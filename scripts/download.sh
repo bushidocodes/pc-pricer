@@ -99,6 +99,43 @@ while IFS='|' read -r abbr clean url; do
   rename_dir "$dest"
 done <<< "$MAP"
 
+# ---------------------------------------------------------------------------
+# Recover historical copybooks. The "latest per pricer" release bundles every
+# prior-year calc PROGRAM but only the CURRENT year's copybooks, so older calc
+# modules fail to compile standalone. The year-specific rate/DRG/comorbidity
+# copybooks live in the corresponding older releases — fetch and add them as
+# .cpy. Recovers 17 copybooks, fixing 9 programs (4 IPPS + 5 IPF).
+#   Provenance and the 9 that remain unrecoverable: see SOURCES.md.
+# ---------------------------------------------------------------------------
+acu="https://www.cms.gov/medicare/medicare-fee-for-service-payment/acuteinpatientpps/downloads"
+ipf="https://www.cms.gov/medicare/medicare-fee-for-service-payment/inpatientpsychfacilpps/downloads"
+read -r -d '' RECOVER <<EOF || true
+$acu/fy2016-releasefiles.zip|ipps|DRGSX160 LVOLX160 RATEX160
+$acu/fy2016-2-releasefiles.zip|ipps|RATEX162
+$acu/fy2017-releasefiles.zip|ipps|DRGSX170 RATEX170
+$acu/fy2018-2-releasefiles.zip|ipps|DRGSX180 RATEX181
+$acu/fy2019-2-releasefiles.zip|ipps|DRGSX190 RATEX190 NTECH192
+$acu/fy2020-0-release-files.zip|ipps|DRGSX200 RATEX200 NTECH200
+$ipf/fy2019-ipf-pricer-software.zip|ipf|comorb19.txt
+$ipf/fy2020-ipf-pricer-software.zip|ipf|comorb21.txt
+https://www.cms.gov/files/zip/fy20210-pricer-software-updated-010521.zip|ipf|comor210.txt
+EOF
+
+while IFS='|' read -r url pricer members; do
+  [ -z "$url" ] && continue
+  echo ">> recover ($pricer) <- $(basename "$url")"
+  zip="$ROOT/archives/recover-$pricer-$(basename "$url")"
+  curl -fSL -A "$UA" "$url" -o "$zip"
+  tmp="$(mktemp -d)"
+  for m in $members; do
+    unzip -o -j -q "$zip" "*$m" -d "$tmp"
+    src="$(find "$tmp" -type f -iname "$m" | head -1)"
+    stem="$(basename "$m")"; stem="${stem%.[Tt][Xx][Tt]}"
+    mv "$src" "$ROOT/pricers/$pricer/$stem.cpy"
+  done
+  rm -rf "$tmp"
+done <<< "$RECOVER"
+
 echo
 echo "Done. $(find "$ROOT/pricers" -name '*.cbl' | wc -l) programs (.cbl), \
 $(find "$ROOT/pricers" -name '*.cpy' | wc -l) copybooks (.cpy)."
