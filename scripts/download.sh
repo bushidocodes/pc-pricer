@@ -136,6 +136,23 @@ while IFS='|' read -r url pricer members; do
   rm -rf "$tmp"
 done <<< "$RECOVER"
 
+# ---------------------------------------------------------------------------
+# Minimal source fixes for GnuCOBOL. These are the only edits to CMS's source;
+# both are storage-neutral / standards-conformance fixes, applied idempotently.
+#   - PPCAL119/125/135: the WK-LOWVOL-DATA2 REDEFINES is level 02 but redefines
+#     a level-05 item; COBOL requires identical levels. Change the redefined
+#     item 05 -> 02 (same layout, valid REDEFINES).
+#   - LTMGR212: add the period missing after `PROGRAM-ID. LTMGR212`.
+# See SOURCES.md "Local source fixes".
+# ---------------------------------------------------------------------------
+echo ">> applying GnuCOBOL source fixes"
+for p in PPCAL119 PPCAL125 PPCAL135; do
+  sed -i -E 's/^(.{6}[[:space:]]+)05([[:space:]]+LOWVOL-PROV-DISCHG-DATA\.)/\102\2/' \
+    "$ROOT/pricers/ipps/$p.cbl"
+done
+sed -i -E 's/(PROGRAM-ID\.[[:space:]]+LTMGR212)[[:space:]]*$/\1./' \
+  "$ROOT/pricers/ltch/LTMGR212.cbl"
+
 echo
 echo "Done. $(find "$ROOT/pricers" -name '*.cbl' | wc -l) programs (.cbl), \
 $(find "$ROOT/pricers" -name '*.cpy' | wc -l) copybooks (.cpy)."

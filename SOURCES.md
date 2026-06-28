@@ -76,13 +76,27 @@ corresponding older CMS releases (`scripts/download.sh` re-fetches them):
 `comorb18` `r2uprovs` (IPF FY2016–2018 — only ICD-10 PDFs and compiled PC pricers
 remain) and `vpdtab` (SNF — absent from every published SNF release).
 
+### Local source fixes
+
+Two minimal, idempotent edits to CMS's source are applied by `scripts/download.sh`
+so the affected programs compile under GnuCOBOL. Both are conformance fixes that do
+not change program behavior:
+
+- **`PPCAL119` / `PPCAL125` / `PPCAL135`** — `WK-LOWVOL-DATA2 REDEFINES
+  LOWVOL-PROV-DISCHG-DATA` is declared at level `02` but redefines a level-`05`
+  item; standard COBOL requires identical level numbers. The redefined item is
+  changed `05 → 02` (same storage layout; the `05/10/15` subordinates are
+  untouched).
+- **`ltch/LTMGR212`** — adds the period missing after `PROGRAM-ID. LTMGR212` in
+  CMS's original source.
+
 ### GnuCOBOL build status
 
 Compiled each program as a module with GnuCOBOL 3.3 (`cobc -m -fixed -std=ibm
--I<pricer>`). **148 / 157 compile** after copybook recovery (was 139 before).
-The remaining 9 are not GnuCOBOL dialect problems: 3 IPF + 1 SNF lack the
-unrecoverable copybooks above; `PPCAL163` references `OTB*` rate fields its only
-published FY2016 copybook predates (`NTB*`); `PPCAL119/125/135` (FY2011–13) use an
-inline low-volume table layout GnuCOBOL rejects; and `ltch/LTMGR212` is missing the
-period after `PROGRAM-ID` in CMS's original source. The ESRD driver also runs
-(`ESDRV212` returns a validation return code under a synthetic claim).
+-I<pricer>`). **152 / 157 compile** (139 as published → +9 from copybook recovery
+→ +4 from the source fixes above). The remaining **5** are blocked by upstream data
+that no longer exists, not by GnuCOBOL: `ipcal161/170/180` need the unrecoverable
+`comorb16/17/18` + `r2uprovs`; `SNFPR210` needs `vpdtab`; and `PPCAL163` references
+`OTB*` rate fields that its only published FY2016 copybook predates (`NTB*`). The
+ESRD driver also runs (`ESDRV212` returns a validation return code under a
+synthetic claim).
