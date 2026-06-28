@@ -16,10 +16,16 @@ weights, and returns the payment plus return codes.
 pricers/<abbr>/     extracted fixed-format COBOL
                       *.cbl  COBOL programs    *.cpy  copybooks
                       data tables / READMEs / MANIFESTs keep their original names
+                      *.dat.gz  large data blobs, committed compressed
 archives/           the original CMS .zip per pricer + SHA256SUMS
 scripts/download.sh re-download & re-extract everything from CMS
+scripts/build.sh    decompress *.dat.gz into the working *.dat files
 SOURCES.md          per-pricer version, source URL, and provenance notes
 ```
+
+After cloning, run `bash scripts/build.sh` to produce the decompressed data
+files (currently the OPPS provider-specific file, ~70 MB). The raw `*.dat` are
+git-ignored; only the small `*.dat.gz` are committed.
 
 ## The 10 Pricers
 
@@ -59,8 +65,9 @@ with data definitions / embedded `VALUE` tables.)
 ## Reproduce
 
 ```bash
-bash scripts/download.sh
+bash scripts/download.sh           # re-fetch the raw zips from CMS (optional)
 sha256sum -c archives/SHA256SUMS   # verify archive integrity
+bash scripts/build.sh              # decompress *.dat.gz -> *.dat
 ```
 
 ## License / status
