@@ -47,8 +47,9 @@ git-ignored `archives/` cache.
 - **File extensions.** As shipped, members were extension-less (mainframe PDS
   names, e.g. `PPCAL182`, `OPPSCAL`) for IPPS/OPPS/ESRD/LTCH/SNF/Hospice or `.txt`
   for HHA/IPF/IRF/FQHC. In `pricers/` they have been renamed by type: COBOL
-  programs → `.cbl` (157), copybooks → `.cpy` (111, incl. 17 recovered — below);
-  data tables and docs keep their original names (55). All code is fixed-format
+  programs → `.cbl` (157), copybooks → `.cpy` (117, incl. 22 recovered and 1
+  reconstructed — below); data tables and docs keep their original names (56).
+  All code is fixed-format
   COBOL (sequence numbers in columns 1–6). The original CMS zips (fetched by
   `scripts/download.sh`) preserve CMS's original naming.
 - Re-download/verify anytime with [`scripts/download.sh`](scripts/download.sh).
@@ -68,19 +69,49 @@ corresponding older CMS releases (`scripts/download.sh` re-fetches them):
 | `RATEX181` `DRGSX180` | IPPS FY2018.2 |
 | `RATEX190` `DRGSX190` `NTECH192` | IPPS FY2019.2 |
 | `RATEX200` `DRGSX200` `NTECH200` | IPPS FY2020.0 |
-| `comorb19` | IPF FY2019 pricer software |
-| `comorb21` | IPF FY2020 pricer software |
-| `comor210` | IPF FY2021 pricer software |
+| `COMORB19` | IPF FY2019 pricer software |
+| `COMORB21` | IPF FY2020 pricer software |
+| `COMOR210` | IPF FY2021 pricer software |
+| `COMORB16` | IPF FY2016 pricer software, Wayback 2015-10-28 capture of `FY-2016-Pricer-Software.zip` (live CMS URL now 404) |
+| `COMORB17` `R2UPROVS` | IPF FY2017 pricer software, Wayback 2017-03-02 capture of `Pricer-Software.zip` (files dated 2016-08-12). `R2UPROVS` is this FY2017 list; the FY2016 list is the same provider numbers without `03S043` and `104079`. Both `ipcal161` and `ipcal170` `COPY R2UPROVS`, and the FY2017 release shipped this superset. |
+| `COMORB18` | IPF FY2018 pricer software, Wayback 2017-11-02 capture of `FY2018-IPF-Pricer-Software.zip` |
+| `VPDTAB` | SNF PDPM variable per-diem table, inside the 2019-10-01 self-extracting FY2020 mainframe package captured by Wayback on 2019-10-03 (`FY2020-SNF-MF-Software.zip` → `FY2020_PDPM_SNF_MF_Software.exe`, which is itself a zip). The current live CMS zip is a later V5 executable that does not contain `VPDTAB`. |
 
-**Still unrecoverable** (CMS no longer hosts them as text): `comorb16` `comorb17`
-`comorb18` `r2uprovs` (IPF FY2016–2018 — only ICD-10 PDFs and compiled PC pricers
-remain) and `vpdtab` (SNF — absent from every published SNF release).
+The Wayback URLs `scripts/download.sh` fetches:
+
+- https://web.archive.org/web/20151028211106id_/https://www.cms.gov/Medicare/Medicare-Fee-for-Service-Payment/InpatientPsychFacilPPS/Downloads/FY-2016-Pricer-Software.zip
+- https://web.archive.org/web/20170302030114id_/https://www.cms.gov/Medicare/Medicare-Fee-for-Service-Payment/InpatientPsychFacilPPS/Downloads/Pricer-Software.zip
+- https://web.archive.org/web/20171102033319id_/https://www.cms.gov/Medicare/Medicare-Fee-for-Service-Payment/InpatientPsychFacilPPS/Downloads/FY2018-IPF-Pricer-Software.zip
+- https://web.archive.org/web/20191003124314id_/https://www.cms.gov/Medicare/Medicare-Fee-for-Service-Payment/PCPricer/Downloads/FY2020-SNF-MF-Software.zip
+
+`COMORB16`, `COMORB17`, `COMORB18`, `R2UPROVS`, and `VPDTAB` are the CMS text,
+line-ending normalized from CRLF to LF. Every code and factor in them is the
+published value. A GitHub stub that uses `${cpy}` placeholders is not these files.
+
+### Reconstructed copybooks
+
+| File | Provenance | Confidence | Placeholders |
+|---|---|---|---|
+| `pricers/ipps/RATEX163.cpy` | `PPCAL163` (revised 12-29-2015) references `OTB1`–`OTB8` rate fields for discharge dates before 2016-01-01 and `NTB*` (from `RATEX162`, effective 2016-01-01) on and after that date. The published FY2016.0 member `RATEX160` defines the same eight tables as `TB1`–`TB8`, effective 20151001. No `RATEX` member defining `OTB*` was found on CMS, in the Wayback FY2016.0 or FY2016.1 release zips (FY2016.1 contains `RATEX160` and `PPCAL161`, not an `OTB*` copybook), or on public code mirrors. `RATEX163` is `RATEX160` with `TB1`–`TB8` renamed to `OTB1`–`OTB8`. `PPCAL163` gains one `COPY RATEX163` line so the new member is pulled in. `RATEX160` and `RATEX162` are byte-for-byte the published members. | High for the dollar amounts and effective date (they are the published FY2016.0 figures). The member name `RATEX163` is inferred from the program that needs the names; CMS never shipped a member by that name. | None. |
+
+`scripts/download.sh` stashes any copybook whose source contains `RECONSTRUCTED`
+before it deletes a pricer directory, and restores it after the CMS extract, so a
+rebuild does not delete `RATEX163`.
+
+### Copybook filename case
+
+GnuCOBOL folds an unquoted `COPY` text-name to uppercase and opens `NAME.cpy`.
+On a case-sensitive filesystem the lowercase stems `addontbl`, `adxontbl`,
+`comorb19`, `comorb21`, `comor210`, `comor220`, and `r2uirfs` were not found.
+Those seven files were renamed to the uppercase stem (`ADDONTBL.cpy`, and so on).
+The bytes are unchanged. `scripts/download.sh` now writes every copybook stem in
+uppercase so a rebuild keeps the names `cobc` looks up. Program filenames stay
+as CMS spelled them.
 
 ### Local source fixes
 
-Two minimal, idempotent edits to CMS's source are applied by `scripts/download.sh`
-so the affected programs compile under GnuCOBOL. Both are conformance fixes that do
-not change program behavior:
+Idempotent edits to CMS's source are applied by `scripts/download.sh` so the
+affected programs compile under GnuCOBOL:
 
 - **`PPCAL119` / `PPCAL125` / `PPCAL135`** — `WK-LOWVOL-DATA2 REDEFINES
   LOWVOL-PROV-DISCHG-DATA` is declared at level `02` but redefines a level-`05`
@@ -89,14 +120,17 @@ not change program behavior:
   untouched).
 - **`ltch/LTMGR212`** — adds the period missing after `PROGRAM-ID. LTMGR212` in
   CMS's original source.
+- **`ipps/PPCAL163`** — inserts `COPY RATEX163` after `COPY RATEX162`. That is
+  the smaller change: the published `RATEX160` (`TB*`) and `RATEX162` (`NTB*`)
+  members stay untouched, and the `OTB*` names live only in the reconstructed
+  copybook.
 
 ### GnuCOBOL build status
 
-Compiled each program as a module with GnuCOBOL 3.3 (`cobc -m -fixed -std=ibm
--I<pricer>`). **152 / 157 compile** (139 as published → +9 from copybook recovery
-→ +4 from the source fixes above). The remaining **5** are blocked by upstream data
-that no longer exists, not by GnuCOBOL: `ipcal161/170/180` need the unrecoverable
-`comorb16/17/18` + `r2uprovs`; `SNFPR210` needs `vpdtab`; and `PPCAL163` references
-`OTB*` rate fields that its only published FY2016 copybook predates (`NTB*`). The
-ESRD driver also runs (`ESDRV212` returns a validation return code under a
-synthetic claim).
+Compiled each program as a module with GnuCOBOL 3.2 (`cobc -m -fixed -std=ibm
+-I<pricer>`; 3.2 is the newest stable release that compiles the large comorbidity
+copybooks — 3.1.2 does not finish them). **157 / 157 compile.** Previously 152
+of 157 compiled; the five that did not were `ipcal161`, `ipcal170`, `ipcal180`,
+`SNFPR210`, and `PPCAL163`. There is no
+test suite and no CI workflow. The ESRD driver also runs (`ESDRV212` returns a
+validation return code under a synthetic claim).
