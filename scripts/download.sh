@@ -50,6 +50,12 @@ rename_dir() {
     cls="$(classify "$f")"
     case "$cls" in PROGRAM) ext=cbl;; COPYBOOK) ext=cpy;; *) continue;; esac
     base="$(basename "$f")"; stem="${base%.[Tt][Xx][Tt]}"
+    # GnuCOBOL folds an unquoted COPY name to uppercase and opens
+    # NAME.cpy. Keep copybook stems in that case so a case-sensitive
+    # filesystem resolves them. Program names stay as CMS spelled them.
+    if [ "$ext" = cpy ]; then
+      stem="$(printf '%s' "$stem" | tr '[:lower:]' '[:upper:]')"
+    fi
     [ "$f" != "$(dirname "$f")/$stem.$ext" ] && mv -- "$f" "$(dirname "$f")/$stem.$ext"
   done < <(find "$dir" -type f)
 }
@@ -74,6 +80,18 @@ while IFS='|' read -r abbr clean url; do
   curl -fSL -A "$UA" "$url" -o "$ROOT/archives/$clean"
 
   dest="$ROOT/pricers/$abbr"
+  # Reconstructed copybooks (header contains RECONSTRUCTED) are not in any
+  # CMS zip. Stash them across the rebuild and put them back afterwards.
+  stash="$ROOT/archives/.reconstructed/$abbr"
+  rm -rf "$stash"
+  if [ -d "$dest" ]; then
+    mkdir -p "$stash"
+    while IFS= read -r f; do
+      if grep -q "RECONSTRUCTED" "$f"; then
+        cp -a "$f" "$stash/"
+      fi
+    done < <(find "$dest" -type f -name '*.cpy')
+  fi
   rm -rf "$dest"; mkdir -p "$dest"
   tmp="$(mktemp -d)"
   unzip -o -q "$ROOT/archives/$clean" -d "$tmp"
@@ -97,6 +115,9 @@ while IFS='|' read -r abbr clean url; do
   rm -rf "$tmp"
 
   rename_dir "$dest"
+  if [ -d "$stash" ] && [ -n "$(find "$stash" -name '*.cpy' -print -quit)" ]; then
+    cp -a "$stash"/*.cpy "$dest/"
+  fi
 done <<< "$MAP"
 
 # ---------------------------------------------------------------------------
@@ -104,8 +125,12 @@ done <<< "$MAP"
 # prior-year calc PROGRAM but only the CURRENT year's copybooks, so older calc
 # modules fail to compile standalone. The year-specific rate/DRG/comorbidity
 # copybooks live in the corresponding older releases — fetch and add them as
-# .cpy. Recovers 17 copybooks, fixing 9 programs (4 IPPS + 5 IPF).
-#   Provenance and the 9 that remain unrecoverable: see SOURCES.md.
+# .cpy. Recovers 22 copybooks: the 17 year-specific IPPS/IPF tables, plus
+# COMORB16, COMORB17, COMORB18, and R2UPROVS from Wayback IPF FY2016-2018
+# text zips. VPDTAB is recovered separately from the October 2019 FY2020 SNF
+# mainframe self-extractor. RATEX163 is not published; the stash above puts
+# that reconstructed copybook back after the IPPS rebuild.
+#   Provenance: see SOURCES.md.
 # ---------------------------------------------------------------------------
 acu="https://www.cms.gov/medicare/medicare-fee-for-service-payment/acuteinpatientpps/downloads"
 ipf="https://www.cms.gov/medicare/medicare-fee-for-service-payment/inpatientpsychfacilpps/downloads"
@@ -119,6 +144,9 @@ $acu/fy2020-0-release-files.zip|ipps|DRGSX200 RATEX200 NTECH200
 $ipf/fy2019-ipf-pricer-software.zip|ipf|comorb19.txt
 $ipf/fy2020-ipf-pricer-software.zip|ipf|comorb21.txt
 https://www.cms.gov/files/zip/fy20210-pricer-software-updated-010521.zip|ipf|comor210.txt
+https://web.archive.org/web/20151028211106id_/https://www.cms.gov/Medicare/Medicare-Fee-for-Service-Payment/InpatientPsychFacilPPS/Downloads/FY-2016-Pricer-Software.zip|ipf|comorb16.txt
+https://web.archive.org/web/20170302030114id_/https://www.cms.gov/Medicare/Medicare-Fee-for-Service-Payment/InpatientPsychFacilPPS/Downloads/Pricer-Software.zip|ipf|comorb17.txt r2uprovs.txt
+https://web.archive.org/web/20171102033319id_/https://www.cms.gov/Medicare/Medicare-Fee-for-Service-Payment/InpatientPsychFacilPPS/Downloads/FY2018-IPF-Pricer-Software.zip|ipf|comorb18.txt
 EOF
 
 while IFS='|' read -r url pricer members; do
@@ -131,18 +159,42 @@ while IFS='|' read -r url pricer members; do
     unzip -o -j -q "$zip" "*$m" -d "$tmp"
     src="$(find "$tmp" -type f -iname "$m" | head -1)"
     stem="$(basename "$m")"; stem="${stem%.[Tt][Xx][Tt]}"
-    mv "$src" "$ROOT/pricers/$pricer/$stem.cpy"
+    stem="$(printf '%s' "$stem" | tr '[:lower:]' '[:upper:]')"
+    # CMS text members are CRLF. The committed copies are LF.
+    sed 's/\r$//' "$src" > "$ROOT/pricers/$pricer/$stem.cpy"
   done
   rm -rf "$tmp"
 done <<< "$RECOVER"
 
+# VPDTAB is not in the FY2021.1 text zip or the later FY2020 V5 executable.
+# The 2019-10-03 Wayback capture of the FY2020 SNF mainframe package is a zip
+# whose only member is a self-extracting exe that is itself a zip, and that
+# inner archive contains VPDTAB.TXT. The live CMS URL now serves a V5 exe that
+# does not, so the Wayback id_ URL is the reliable fetch.
+echo ">> recover (snf) VPDTAB <- FY2020 SNF MF exe (Wayback 2019-10-03)"
+snf_url="https://web.archive.org/web/20191003124314id_/https://www.cms.gov/Medicare/Medicare-Fee-for-Service-Payment/PCPricer/Downloads/FY2020-SNF-MF-Software.zip"
+snf_zip="$ROOT/archives/recover-snf-FY2020-SNF-MF-Software.zip"
+curl -fSL -A "$UA" "$snf_url" -o "$snf_zip"
+tmp="$(mktemp -d)"
+unzip -o -j -q "$snf_zip" "*.exe" -d "$tmp"
+exe="$(find "$tmp" -type f -iname '*.exe' | head -1)"
+unzip -o -j -q "$exe" "*VPDTAB*" -d "$tmp"
+src="$(find "$tmp" -type f -iname 'VPDTAB*' ! -iname '*.exe' | head -1)"
+sed 's/\r$//' "$src" > "$ROOT/pricers/snf/VPDTAB.cpy"
+rm -rf "$tmp"
+
 # ---------------------------------------------------------------------------
-# Minimal source fixes for GnuCOBOL. These are the only edits to CMS's source;
-# both are storage-neutral / standards-conformance fixes, applied idempotently.
+# Minimal source fixes for GnuCOBOL. These are the only edits to CMS's source,
+# applied idempotently. The level-number and period fixes are storage-neutral.
+# The PPCAL163 COPY line is how the reconstructed OTB* copybook is pulled in
+# without modifying the published RATEX160 or RATEX162 members.
 #   - PPCAL119/125/135: the WK-LOWVOL-DATA2 REDEFINES is level 02 but redefines
 #     a level-05 item; COBOL requires identical levels. Change the redefined
 #     item 05 -> 02 (same layout, valid REDEFINES).
 #   - LTMGR212: add the period missing after `PROGRAM-ID. LTMGR212`.
+#   - PPCAL163: COPY RATEX163 after COPY RATEX162. RATEX160 and RATEX162
+#     stay as CMS published them; RATEX163 (reconstructed, stashed above)
+#     supplies the OTB* names PPCAL163 uses for discharges before 2016-01-01.
 # See SOURCES.md "Local source fixes".
 # ---------------------------------------------------------------------------
 echo ">> applying GnuCOBOL source fixes"
@@ -152,6 +204,10 @@ for p in PPCAL119 PPCAL125 PPCAL135; do
 done
 sed -i -E 's/(PROGRAM-ID\.[[:space:]]+LTMGR212)[[:space:]]*$/\1./' \
   "$ROOT/pricers/ltch/LTMGR212.cbl"
+if ! grep -q "COPY RATEX163" "$ROOT/pricers/ipps/PPCAL163.cbl"; then
+  sed -i '/COPY RATEX162\./a\005501 COPY RATEX163.' \
+    "$ROOT/pricers/ipps/PPCAL163.cbl"
+fi
 
 echo
 echo "Done. $(find "$ROOT/pricers" -name '*.cbl' | wc -l) programs (.cbl), \

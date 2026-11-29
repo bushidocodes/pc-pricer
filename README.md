@@ -37,18 +37,21 @@ committed.
 | fqhc | Federally Qualified Health Center PPS | 2019.07 | 1 | 12 |
 | hha | Home Health Agency PPS | 2021.3 | 5 | 14 |
 | hospice | Hospice PPS | 21.0 | 2 | 5 |
-| ipf | Inpatient Psychiatric Facility PPS | 2022.2 | 32 | 44 |
-| ipps | Inpatient PPS (Acute) | 2021.5 | 38 | 64 |
+| ipf | Inpatient Psychiatric Facility PPS | 2022.2 | 32 | 48 |
+| ipps | Inpatient PPS (Acute) | 2021.5 | 38 | 65 |
 | irf | Inpatient Rehabilitation Facility PPS | 2020.0 | 24 | 29 |
 | ltch | Long-Term Care Hospital PPS | 2021.2 | 31 | 79 |
 | opps | Outpatient PPS | 2021.4.0 | 1 | 29 |
-| snf | Skilled Nursing Facility PPS (PDPM) | 21.1 | 2 | 14 |
+| snf | Skilled Nursing Facility PPS (PDPM) | 21.1 | 2 | 15 |
 
-**157 programs (`.cbl`) + 111 copybooks (`.cpy`) + 56 data/docs = 324 files.**
+**157 programs (`.cbl`) + 117 copybooks (`.cpy`) + 56 data/docs = 330 files.**
 ("Programs" = files containing `IDENTIFICATION DIVISION`; copybooks = `COPY` members
-with data definitions / embedded `VALUE` tables.) 17 of the copybooks were
-recovered from older CMS releases so the historical calc modules resolve their
-year-specific tables — see [SOURCES.md](SOURCES.md).
+with data definitions / embedded `VALUE` tables.) 22 of the copybooks were
+recovered from older CMS releases (including Wayback copies of the FY2016–2018
+IPF text zips and the FY2020 SNF variable per-diem table) so the historical calc
+modules resolve their year-specific tables. One more, `RATEX163`, is
+reconstructed from the published FY2016.0 rates under the `OTB*` names
+`PPCAL163` uses. See [SOURCES.md](SOURCES.md).
 
 ## Notes on the source
 
